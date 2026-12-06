@@ -1,0 +1,25 @@
+KRAFTLOG 7.2 – Mehr als drei Sätze / Vorwerte
+
+Basiert auf KRAFTLOG 7.0 und enthält auch den minimierten Timer mit "Wiederholen".
+
+Änderungen:
+- Neue Kraftübung übernimmt die Anzahl gültiger Sätze aus der jüngsten abgeschlossenen Einheit derselben Übung (mindestens drei, maximal 50).
+- Alle Eingabezeilen bleiben zunächst leer. Gewicht und Wiederholungen der jeweiligen vergangenen Sätze werden als antippbare Vorschläge angezeigt, nicht als neues Workout gebucht.
+- Wenn du weitere Sätze hinzufügst, werden die letzten verfügbaren historischen Werte weiter als Vorschlag angezeigt, statt ganz leer zu bleiben.
+- Der Knopf "Alle letzten Sätze übernehmen" bleibt erhalten.
+- Vorhandene Profildaten und alte Trainingseinträge werden nicht verändert.
+- Cardio, verschlüsselte Speicherung, Firebase und Timer bleiben erhalten.
+
+INSTALLATION
+1. In KRAFTLOG unter Profil ein verschlüsseltes Backup erstellen.
+2. ZIP auf dem iPhone entpacken.
+3. Die drei Dateien index.html, app.js, sw.js in das HAUPTVERZEICHNIS des GitHub-Repositories kraftlog hochladen/ersetzen und Commit changes ausführen.
+4. Bestehende cloud-config.js und Firebase-Regeln NICHT ändern.
+5. KRAFTLOG-App erneut starten; ggf. Browserseite aktualisieren.
+
+WICHTIG
+Beim Hochladen vorhandener Dateien kann GitHub auf dem iPhone das Überschreiben verweigern. Dann die Dateien einzeln im Repository bearbeiten/ersetzen.
+Dieses Update ist kein Firebase-Regel-Update und enthält keine Zugangsdaten.
+
+TEST
+Node.js-Syntaxprüfung app.js und sw.js bestanden. 20 Logikprüfungen für Satzanzahl, Vorwerte, bewusste Übernahme, Verschlüsselung, Cardio und Timer bestanden. Kein realer iPhone-/Firebase-Livetest.

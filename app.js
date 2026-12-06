@@ -204,11 +204,23 @@ const exPeak = e=>Math.max(0,...e.sets.filter(validSet).map(s=>Number(s.kg)));
 const exSetCount = e=>e.sets.filter(validSet).length;
 function session(){return data?.sessions.find(s=>s.date===selectedDate)||null;}
 function ensureSession(){let s=session();if(s)return s;s={id:uid(),date:selectedDate,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),planId:null,planName:'Freies Training',exercises:[]};data.sessions.push(s);return s;}
-function makeExerciseEntry(id){return isCardioExercise(id)?{id,sets:[],cardio:{duration:'',distance:'',calories:'',recordedAt:null,completed:false}}:{id,sets:[{id:uid(),kg:'',reps:''},{id:uid(),kg:'',reps:''},{id:uid(),kg:'',reps:''}]};}
+// Die Anzahl neuer Satzzeilen folgt der letzten absolvierten Einheit der gleichen Übung.
+// Die Zeilen bleiben absichtlich leer: Vorwerte sind Vorschläge, keine automatisch erfassten Sätze.
+function recommendedSetCount(id){
+ if(isCardioExercise(id))return 0;
+ const previous=priorExercise(id)?.ex;
+ const count=previous?.sets?.filter(validSet).length||0;
+ return Math.max(3,Math.min(50,count));
+}
+function blankSet(){return {id:uid(),kg:'',reps:''};}
+function makeExerciseEntry(id){return isCardioExercise(id)?{id,sets:[],cardio:{duration:'',distance:'',calories:'',recordedAt:null,completed:false}}:{id,sets:Array.from({length:recommendedSetCount(id)},blankSet)};}
 function addExerciseToSession(id){const s=ensureSession();if(s.exercises.some(e=>e.id===id))return false;s.exercises.push(makeExerciseEntry(id));s.updatedAt=new Date().toISOString();save();return true;}
 function priorExercise(id){return data.sessions.filter(s=>s.date<selectedDate).sort((a,b)=>b.date.localeCompare(a.date)).map(s=>({date:s.date,ex:s.exercises.find(e=>e.id===id)})).find(x=>x.ex&&entryCompleted(x.ex))||null;}
 // Historische Sätze sind NUR Vorlagen. Bis zur manuellen Übernahme zählen sie nicht als Training.
 function previousValidSets(id){return isCardioExercise(id)?[]:(priorExercise(id)?.ex.sets.filter(validSet)||[]);}
+// Für zusätzlich angelegte Satzzeilen über der letzten Satzzahl hinaus den
+// letzten absolvierten Satz als Vorschlag anzeigen (niemals automatisch buchen).
+function previousSetSuggestion(id,index){const prior=previousValidSets(id);return prior[index]||prior.at(-1)||null;}
 function hasSetField(v){return v!==''&&v!=null;}
 function applyPreviousSet(target, source, field=null){
  if(!target||!source||!validSet(source))return false;
@@ -410,7 +422,7 @@ function renderCardioExercise(e){
  const ex=getEx(e.id),c=cardioShape(e),previous=priorExercise(e.id),last=previous?.ex?.cardio||null;
  const lastLine=last?`${fmt(last.duration)} min · ${fmt(last.distance)} km · ${fmt(last.calories)} kcal · Pace ${cardioPaceText(previous.ex)} min/km`:'Noch kein früherer Eintrag';
  return `<article class="card exercise-card cardio-card"><div class="ex-head">${artBox(ex)}<div class="ex-info"><h3>${escapeHTML(ex.name)}</h3><p>${escapeHTML(ex.group)} · ${escapeHTML(ex.equipment)}</p><p class="ex-date">${previous?'Letzte Einheit: '+shortDate(previous.date):'Noch kein früherer Eintrag'}</p></div><button class="btn btn-icon btn-small btn-ghost" data-action="remove-ex" data-ex="${escapeHTML(ex.id)}" aria-label="Eintrag entfernen">×</button></div><div class="ex-detail">
- ${previous?`<div class="ex-history"><strong>Zuletzt · ${shortDate(previous.date)}:</strong> ${lastLine}</div><div class="prior-control"><button type="button" class="btn btn-secondary btn-small btn-block" data-action="copy-prior-cardio" data-ex="${escapeHTML(e.id)}">Fehlende letzte Werte übernehmen</button></div>`:''}
+ ${previous?`<div class="ex-history"><strong>Zuletzt · ${shortDate(previous.date)} · ${priorSets.length} Sätze:</strong> ${lastLine}</div><div class="prior-control"><button type="button" class="btn btn-secondary btn-small btn-block" data-action="copy-prior-cardio" data-ex="${escapeHTML(e.id)}">Fehlende letzte Werte übernehmen</button></div>`:''}
  <div class="sets-table cardio-grid">${['duration','distance','calories'].map((field,index)=>{const info=[['DAUER','Minuten','z. B. 30'],['DISTANZ','Kilometer','z. B. 4,5'],['KALORIEN','kcal','optional']][index];return `<div class="set-col"><label for="cardio-${field}-${escapeHTML(ex.id)}">${info[0]}</label><input id="cardio-${field}-${escapeHTML(ex.id)}" class="input input-sm" type="text" inputmode="decimal" autocomplete="off" aria-label="${info[1]}" placeholder="${info[2]}" data-cardio-field="${field}" data-ex="${escapeHTML(ex.id)}" value="${escapeHTML(c[field]??'')}">${last?`<div class="cardio-field-suggestion">${hasCardioField(last[field])?`<button type="button" class="cardio-suggest" data-action="copy-prior-cardio-field" data-ex="${escapeHTML(ex.id)}" data-field="${field}">Zuletzt ${fmt(last[field])} ${['min','km','kcal'][index]}</button>`:''}</div>`:''}</div>`;}).join('')}</div>
  <div class="cardio-metrics"><div><span>PACE</span><strong id="cardio-pace-${escapeHTML(ex.id)}">${cardioPaceText(e)}</strong><small>min/km</small></div><div><span>Ø TEMPO</span><strong id="cardio-speed-${escapeHTML(ex.id)}">${cardioSpeedText(e)}</strong><small>km/h</small></div></div>
  <div class="ex-foot cardio-footer"><span class="small muted">Eintrag: <strong id="cardio-summary-${escapeHTML(ex.id)}">${fmt(cardioDuration(e))} min · ${fmt(cardioDistance(e))} km · ${fmt(cardioCalories(e))} kcal</strong><br><span id="cardio-save-${escapeHTML(ex.id)}" role="status">Lokal gespeichert</span></span></div>
@@ -418,7 +430,7 @@ function renderCardioExercise(e){
  </div></article>`;
 }
 function renderSetRow(e,set,index,priorSets){
- const old=priorSets[index],done=validSet(set),name=escapeHTML(getEx(e.id).name);
+ const old=priorSets[index]||priorSets.at(-1),done=validSet(set),name=escapeHTML(getEx(e.id).name);
  const copyField=(field,unit)=>old?`<button type="button" class="set-suggestion" data-action="copy-prior-field" data-ex="${escapeHTML(e.id)}" data-index="${index}" data-field="${field}" title="Letzten Wert einsetzen: ${fmt(old[field])} ${unit}" aria-label="${name}, Satz ${index+1}: ${fmt(old[field])} ${unit} vom letzten Training übernehmen">↳ ${fmt(old[field])} ${unit}</button>`:'<span class="set-no-suggestion" aria-hidden="true"></span>';
  return `<div class="set-row ${done?'set-row-done':''}" data-set-row="${escapeHTML(set.id)}">
  <span class="set-num">${index+1}</span>
@@ -431,7 +443,7 @@ function renderSetRow(e,set,index,priorSets){
 function renderSessionExercise(e){
  if(isCardioExercise(e))return renderCardioExercise(e);
  const ex=getEx(e.id),previous=priorExercise(e.id),priorSets=previous?previous.ex.sets.filter(validSet):[],volume=exVolume(e),n=exSetCount(e);
- return `<article class="card exercise-card"><div class="ex-head">${artBox(ex)}<div class="ex-info"><h3>${escapeHTML(ex.name)}</h3><p>${escapeHTML(ex.group)} · ${escapeHTML(ex.equipment)}</p><p class="ex-date">${previous?'Letztes Training: '+shortDate(previous.date):'Noch kein früherer Eintrag'}</p></div><button class="btn btn-icon btn-small btn-ghost" aria-label="Übung entfernen" title="Übung entfernen" data-action="remove-ex" data-ex="${escapeHTML(ex.id)}">×</button></div><div class="ex-detail">${previous?`<div class="ex-history"><strong>Zuletzt · ${shortDate(previous.date)}:</strong> ${priorSets.map(s=>`${fmt(s.kg)} kg × ${fmt(s.reps)}`).join(' · ')}<br><span>Volumen: ${fmt(exVolume(previous.ex))} kg</span></div><div class="prior-control"><p>Die vorgeschlagenen Werte werden erst nach deiner Übernahme gespeichert.</p><button type="button" class="btn btn-secondary btn-small btn-block" data-action="copy-prior-all" data-ex="${escapeHTML(e.id)}">Alle letzten Sätze übernehmen</button></div>`:''}<div class="sets-table">${e.sets.map((s,i)=>renderSetRow(e,s,i,priorSets)).join('')}</div><div class="ex-foot"><button class="btn btn-small" data-action="add-set" data-ex="${escapeHTML(ex.id)}">Satz hinzufügen</button><span class="small muted">Volumen: <strong class="vol" id="volume-${escapeHTML(ex.id)}">${fmt(volume)} kg</strong> · <span id="setcount-${escapeHTML(ex.id)}">${n}</span> Sätze</span></div></div></article>`;
+ return `<article class="card exercise-card"><div class="ex-head">${artBox(ex)}<div class="ex-info"><h3>${escapeHTML(ex.name)}</h3><p>${escapeHTML(ex.group)} · ${escapeHTML(ex.equipment)}</p><p class="ex-date">${previous?'Letztes Training: '+shortDate(previous.date):'Noch kein früherer Eintrag'}</p></div><button class="btn btn-icon btn-small btn-ghost" aria-label="Übung entfernen" title="Übung entfernen" data-action="remove-ex" data-ex="${escapeHTML(ex.id)}">×</button></div><div class="ex-detail">${previous?`<div class="ex-history"><strong>Zuletzt · ${shortDate(previous.date)} · ${priorSets.length} Sätze:</strong> ${priorSets.map(s=>`${fmt(s.kg)} kg × ${fmt(s.reps)}`).join(' · ')}<br><span>Volumen: ${fmt(exVolume(previous.ex))} kg</span></div><div class="prior-control"><p>Die vorgeschlagenen Werte werden erst nach deiner Übernahme gespeichert.</p><button type="button" class="btn btn-secondary btn-small btn-block" data-action="copy-prior-all" data-ex="${escapeHTML(e.id)}">Alle letzten Sätze übernehmen</button></div>`:''}<div class="sets-table">${e.sets.map((s,i)=>renderSetRow(e,s,i,priorSets)).join('')}</div><div class="ex-foot"><button class="btn btn-small" data-action="add-set" data-ex="${escapeHTML(ex.id)}">Satz hinzufügen</button><span class="small muted">Volumen: <strong class="vol" id="volume-${escapeHTML(ex.id)}">${fmt(volume)} kg</strong> · <span id="setcount-${escapeHTML(ex.id)}">${n}</span> Sätze</span></div></div></article>`;
 }
 
 function renderFilters(active){return `<div class="filters">${GROUPS.map(g=>`<button class="chip ${g===active?'active':''}" data-action="filter-group" data-group="${g}">${g}</button>`).join('')}</div>`;}
@@ -615,13 +627,13 @@ async function handleClick(event){const btn=event.target.closest('[data-action]'
   case 'toggle-exercise':{const id=btn.dataset.ex,s=session();if(s?.exercises.some(e=>e.id===id)){const ent=s.exercises.find(e=>e.id===id);if((entryCompleted(ent)||hasCardioDraft(ent))&&!confirm('Die eingetragenen Werte dieser Übung für diesen Tag wirklich löschen?'))break;s.exercises=s.exercises.filter(e=>e.id!==id);save();toast('Übung entfernt');}else{addExerciseToSession(id);toast('Übung hinzugefügt');}render();break;}
   case 'remove-ex':{const s=session(),ent=s?.exercises.find(e=>e.id===btn.dataset.ex);if(!ent)break;if((entryCompleted(ent)||hasCardioDraft(ent))&&!confirm('Diese Übung und ihre Einträge für diesen Tag wirklich löschen?'))break;s.exercises=s.exercises.filter(e=>e!==ent);save();render();toast('Übung entfernt');break;}
   case 'copy-prior-field':{
-    const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex),index=Number(btn.dataset.index),old=previousValidSets(btn.dataset.ex)[index];
+    const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex),index=Number(btn.dataset.index),old=previousSetSuggestion(btn.dataset.ex,index);
     if(!ex||!Number.isInteger(index)||index<0||index>=ex.sets.length||!['kg','reps'].includes(btn.dataset.field)||!old)break;
     if(applyPreviousSet(ex.sets[index],old,btn.dataset.field)){commitPriorChange();toast(btn.dataset.field==='kg'?'Letztes Gewicht übernommen':'Letzte Wiederholungen übernommen');}
     break;
   }
   case 'copy-prior-set':{
-    const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex),index=Number(btn.dataset.index),old=previousValidSets(btn.dataset.ex)[index];
+    const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex),index=Number(btn.dataset.index),old=previousSetSuggestion(btn.dataset.ex,index);
     if(!ex||!Number.isInteger(index)||index<0||index>=ex.sets.length||!old)break;
     if(applyPreviousSet(ex.sets[index],old)){commitPriorChange();toast(`Satz ${index+1} übernommen`);}
     break;
@@ -638,7 +650,7 @@ async function handleClick(event){const btn=event.target.closest('[data-action]'
     else toast('Alle vorgeschlagenen Werte sind bereits eingetragen');
     break;
   }
-  case 'add-set':{const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex);if(!ex)break;ex.sets.push({id:uid(),kg:'',reps:''});save();render();break;}
+  case 'add-set':{const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex);if(!ex||isCardioExercise(ex))break;if(ex.sets.length>=50){toast('Maximal 50 Sätze pro Übung');break;}ex.sets.push(blankSet());session().updatedAt=new Date().toISOString();save();render();break;}
   case 'remove-set':{const ex=session()?.exercises.find(e=>e.id===btn.dataset.ex);if(!ex)break;const set=ex.sets.find(s=>s.id===btn.dataset.set);if(set&&validSet(set)&&!confirm('Erfassten Satz wirklich löschen?'))break;ex.sets=ex.sets.filter(s=>s!==set);if(!ex.sets.length)ex.sets.push({id:uid(),kg:'',reps:''});save();render();break;}
   case 'open-plan-picker':{const p=data.plans[0];modal={type:'choosePlan',planId:p?.id,ids:[...(p?.exerciseIds||[])]};renderModal();break;}
   case 'start-plan':{const p=data.plans.find(x=>x.id===btn.dataset.plan);modal={type:'choosePlan',planId:p.id,ids:[...p.exerciseIds]};renderModal();break;}
