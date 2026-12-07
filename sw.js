@@ -1,6 +1,6 @@
 /* App-Dateien sind versionsabhängig, Nutzerdaten werden ausdrücklich NICHT gecacht oder gelöscht. */
-const CACHE_NAME = 'kraftlog-offline-v72';
-const ASSETS = ['./', './index.html', './app.css?v=72', './app.js?v=72', './cloud.js?v=72', './cloud-config.js?v=72', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'kraftlog-offline-v73';
+const ASSETS = ['./', './index.html', './app.css?v=73', './app.js?v=73', './cloud.js?v=73', './cloud-config.js?v=73', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -13,7 +13,7 @@ self.addEventListener('fetch', event => {
   const name=url.pathname.split('/').pop() || 'index.html';
   const allowed=new Set(['index.html','app.css','app.js','cloud.js','cloud-config.js','manifest.webmanifest','icon-192.png','icon-512.png','sw.js']);
   if (!allowed.has(name)) return; // Keine unbekannten URLs oder privaten Dateien cachen.
-  if(url.search && !/^\?v=72$/.test(url.search)) return;
+  if(url.search && !/^\?v=73$/.test(url.search)) return;
   // Netzwerk zuerst: nach GitHub-Update neue Version laden. Offline: Cache-Fallback.
   event.respondWith(fetch(event.request).then(response=>{
     if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(event.request,copy)).catch(()=>{});}

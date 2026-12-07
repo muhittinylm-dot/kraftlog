@@ -1,0 +1,19 @@
+KRAFTLOG 7.3 – Login-/Cardio-Fix
+
+URSACHE
+KRAFTLOG 7.2 griff im Cardio-Training mit vorhandenem Vorwert auf die undefinierte Variable priorSets zu. Dadurch konnte nach korrekter Entschlüsselung des Profils ein JavaScript-Fehler die Trainingsansicht verhindern.
+
+BEHOBEN
+Cardio-Vorwerte ohne unzulässigen Zugriff auf Kraft-Satzvariablen rendern. Training, Pace und Statistik mit vorhandener Cardio-Historie geprüft.
+
+INSTALLATION
+1. Vorhandenes GitHub-Repository öffnen: https://github.com/muhittinylm-dot/kraftlog
+2. Die Dateien app.js, index.html und sw.js im Stammverzeichnis durch diese Update-Dateien ersetzen.
+3. GitHub-Commit bestätigen, dann KRAFTLOG neu öffnen.
+4. Falls die alte Version noch erscheint: Safari-Seite neu laden bzw. Browser-App vollständig schließen und wieder öffnen. Nicht die Website-Daten löschen.
+
+WICHTIG
+cloud-config.js bleibt UNVERÄNDERT. Keine Profildaten löschen, kein neues Profil erstellen, keine Passwörter hier teilen.
+
+PRÜFUNG
+node --check app.js und sw.js erfolgreich. Gezielt ausgeführter Laufzeittest fuer Cardio mit frueheren Eintraegen, Kraft, Pace und Statistik erfolgreich. Browser-End-to-End-Test war in dieser Umgebung technisch blockiert.
